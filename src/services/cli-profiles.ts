@@ -35,12 +35,23 @@ export function promptWithContext(request: ChatRequest): string {
   return sections.join("\n\n");
 }
 
+function priorConversationBlock(request: ChatRequest): string {
+  const history = request.history
+    .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim().length > 0)
+    .slice(-20)
+    .map((m) => `${m.role}: ${m.content.trim()}`)
+    .join("\n\n");
+  return history ? `<prior_conversation>\n${history}\n</prior_conversation>` : "";
+}
+
 function antigravityPrompt(request: ChatRequest): string {
   // Print mode cannot answer RunCommand confirmations, including Obsidian CLI calls.
   const access = request.permissionMode === "plan"
     ? "This turn is read-only. Do not modify files."
     : "Only edit files inside the current workspace, after inspecting the target.";
-  return `${promptWithContext({ ...request, obsidianCli: undefined })}\n\nUse native file tools for ordinary note reads and edits. ${access} Preserve Obsidian links and vault conventions; do not permanently delete files. If an operation requires command approval, report the blocker instead of claiming completion.`;
+  const prior = priorConversationBlock(request);
+  const body = promptWithContext({ ...request, obsidianCli: undefined });
+  return `${prior ? `${prior}\n\n` : ""}${body}\n\nUse native file tools for ordinary note reads and edits. ${access} Preserve Obsidian links and vault conventions; do not permanently delete files. If an operation requires command approval, report the blocker instead of claiming completion.`;
 }
 
 function modelArgs(request: ChatRequest, flag = "--model"): string[] {

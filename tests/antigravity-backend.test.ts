@@ -88,3 +88,25 @@ it("still resolves an ordinary successful text response", async () => {
   child.emit("close", 0, null); await sending;
   expect(onText).toHaveBeenCalledWith("Saved");
 });
+
+it("preserves prior conversation history in multi-turn prompts and skips empty failed replies", () => {
+  const args = getCliProfile("antigravity")!.buildArgs({
+    ...request,
+    prompt: "Here is my answer to question 1",
+    history: [
+      { id: "1", role: "user", content: "Teach me with Feynman method", createdAt: 1 },
+      { id: "2", role: "assistant", content: "Here are 3 questions: 1/2/3", createdAt: 2 },
+      { id: "3", role: "status", content: "running", createdAt: 3 },
+      { id: "4", role: "user", content: "My first attempt", createdAt: 4 },
+      { id: "5", role: "assistant", content: "   ", createdAt: 5 },
+    ],
+  });
+  const prompt = args[args.indexOf("-p") + 1];
+  expect(prompt).toContain("<prior_conversation>");
+  expect(prompt).toContain("user: Teach me with Feynman method");
+  expect(prompt).toContain("assistant: Here are 3 questions: 1/2/3");
+  expect(prompt).toContain("user: My first attempt");
+  expect(prompt).not.toContain("status: running");
+  expect(prompt).not.toMatch(/assistant:\s*(\n|<\/prior_conversation>)/);
+  expect(prompt).toContain("Here is my answer to question 1");
+});
